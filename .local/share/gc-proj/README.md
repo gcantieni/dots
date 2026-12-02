@@ -74,6 +74,7 @@ new = "git -C ~/src/repo worktree add -q -b {branch} ~/trees/{name} >&2"
 drop = "git -C ~/src/repo worktree remove ~/trees/{name}"
 path = "~/trees/{name}"
 exists = ""                     # command that succeeds while the tree exists; default: path is a dir
+close_panes = true              # done closes tmux panes in the tree first; false if drop frees it
 
 [jira]                          # keys on the board, jira-new, done opens the issue
 url = "https://example.atlassian.net"

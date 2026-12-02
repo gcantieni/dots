@@ -423,6 +423,8 @@ def board_new(cfg, area: str) -> bool:
 def cmd_board(cfg, a):
     if not sys.stdin.isatty():
         raise Fail("the board needs a terminal")
+    # Anywhere else, it would keep a tree that x drops busy.
+    os.chdir(os.path.expanduser("~"))
     show_all = False
     cards = load(cfg, show_all)
     refresh: Optional[Refresh] = None

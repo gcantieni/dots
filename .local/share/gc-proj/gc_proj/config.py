@@ -38,6 +38,8 @@ DEFAULTS: dict[str, Any] = {
     "trees.drop": "",
     "trees.path": "",
     "trees.exists": "",
+    # Off when trees.drop closes what uses the tree itself.
+    "trees.close_panes": True,
     "jira.url": "",
     "jira.project": "",
     "jira.type": "Task",

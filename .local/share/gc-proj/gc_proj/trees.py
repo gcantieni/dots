@@ -77,6 +77,25 @@ def _within(p: str, root: str) -> bool:
     return p == root or p.startswith(root + "/")
 
 
+def _ancestors_in(root: str) -> list[tuple[int, str]]:
+    """This process's ancestors whose cwd is within root, which would keep it busy."""
+    found = []
+    pid = os.getppid()
+    while pid > 1:
+        try:
+            cwd = os.readlink(f"/proc/{pid}/cwd")
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                cmd = f.read().replace(b"\0", b" ").decode(errors="replace").strip()
+            with open(f"/proc/{pid}/stat") as f:
+                ppid = int(f.read().rpartition(")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+        if _within(cwd, root):
+            found.append((pid, cmd[:60]))
+        pid = ppid
+    return found
+
+
 def _sessions_running(sids: set[int]) -> bool:
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
@@ -101,7 +120,7 @@ def _wait_for_sessions(sids: set[int], timeout: float = 5.0) -> None:
 
 def cleanup(cfg, name: str, repo: str = "") -> bool:
     """Offer to drop tree name, first closing the tmux panes working in it,
-    which would keep it busy."""
+    which would keep it busy, unless trees.close_panes is off."""
     if not exists(cfg, name, repo):
         print(f"tree {name} is already gone")
         return True
@@ -112,13 +131,12 @@ def cleanup(cfg, name: str, repo: str = "") -> bool:
         return True
     root = path(cfg, name, repo)
     os.chdir("/")
-    try:
-        parent_cwd = os.readlink(f"/proc/{os.getppid()}/cwd")
-    except OSError:
-        parent_cwd = ""
-    if _within(parent_cwd, root):
-        ui.err(f"error: this shell is in {name}; cd out of it (the gc-proj shell function does) and rerun")
+    for pid, cmd in _ancestors_in(root):
+        ui.err(f"error: {cmd} (pid {pid}), which runs this, is in {name}; run it from outside the tree")
         return False
+
+    if not cfg["trees.close_panes"]:
+        return call(_command(cfg.text("trees.drop"), name, repo=repo)) == 0
 
     me = os.environ.get("TMUX_PANE", "")
     busy = [(pid, where, cmd) for pid, where, cmd, p in tmux.panes() if pid != me and _within(p, root)]
